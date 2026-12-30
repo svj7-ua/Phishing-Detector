@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+
+# Datasets hold live phishing links and real people's emails. Rebuild them with scripts/prepare_data.py
+Data/Raw/
+Data/Train_Data/*.csv
+Data/Test_Data/*.csv
