@@ -256,7 +256,7 @@ Lowering the alarm level alone raises recall but adds false alarms. Better featu
 
 "Starts with `www`" also lowered false alarms, but was left out: it reflects how the links were collected, and attackers can add it for free.
 
-The test set was last run before the false-alarm features were added. In that version, recall rose from 85.5% to 90.2% while false alarms stayed about the same (29.2% to 29.7%). On PhiUSIIL, recall rose from 50.7% to 54.1%. The test sets now run only with `--test`.
+Before the false-alarm features were added, test recall rose from 85.5% to 90.2% while false alarms stayed about the same (29.2% to 29.7%). On PhiUSIIL, recall rose from 50.7% to 54.1%. The test sets now run only with `--test`.
 
 #### A random forest beside the tree
 
@@ -274,7 +274,7 @@ The forest is more accurate, but nobody can read 300 trees. So the forest decide
 .venv\Scripts\python src\train_url_forest.py
 ```
 
-After changing `url_features.py`, retrain both models. The forest has not been run on the test sets yet.
+After changing `url_features.py`, retrain both models.
 
 ### Step 4: Train the email tree
 
@@ -358,92 +358,7 @@ The same effect hits precision. Our email tree catches 94.6% of phishing and wro
 
 ### Step 6: Explain each verdict
 
-This is where a tree beats a stronger model. Create `src/explain_url.py`:
-
-```python
-# file: src/explain_url.py
-"""Judge one link. The forest decides, because it is more accurate; the tree gives the reasons, because it is readable."""
-import sys
-from pathlib import Path
-
-import joblib
-
-from url_features import feature_table
-
-TREE = Path("models/url_tree.joblib")
-FOREST = Path("models/url_forest.joblib")
-
-
-def judge(model, row):
-    """Return the phishing score, the alarm level chosen in training, and whether the score reaches it."""
-    score = model.predict_proba(row)[0, list(model.classes_).index(1)]
-    level = getattr(model, "alarm_level", 0.5)
-    return score, level, score >= level
-
-
-def explain(model, row):
-    """Return one step per question the tree asked: (feature, value, answer, score before, score after)."""
-    tree = model.tree_
-    phishing = list(model.classes_).index(1)
-
-    path = model.decision_path(row).indices
-    scores = [tree.value[node][0][phishing] / tree.value[node][0].sum() for node in path]
-    steps = []
-    for i, node in enumerate(path[:-1]):  # the last node is the answer, not a question
-        name = row.columns[tree.feature[node]]
-        value, limit = row.iloc[0][name], tree.threshold[node]
-        answer = f"{'at most' if value <= limit else 'more than'} {limit:g}"
-        steps.append((name, value, answer, scores[i], scores[i + 1]))
-    return steps
-
-
-def load(path, columns):
-    """Load a model and check that it was trained with the current features."""
-    model = joblib.load(path)  # only load model files you created yourself
-    if list(model.feature_names_in_) != list(columns):
-        raise SystemExit(f"{path} was trained with different features. Run its training script again.")
-    return model
-
-
-def verdict(alarm):
-    return "looks like phishing" if alarm else "no alarm"
-
-
-def main():
-    if len(sys.argv) != 2 or not sys.argv[1].strip():
-        raise SystemExit('Usage: python src/explain_url.py "link"')
-    if not TREE.exists():
-        raise SystemExit(f"{TREE} not found. Run src/train_url.py first.")
-    try:
-        row = feature_table([sys.argv[1].strip()])  # the link is only read as text, never opened
-    except ValueError:
-        raise SystemExit("That is not a valid link.")
-
-    tree = load(TREE, row.columns)
-    tree_score, tree_level, tree_alarm = judge(tree, row)
-    if FOREST.exists():
-        score, level, alarm = judge(load(FOREST, row.columns), row)
-        print(f"Verdict: {verdict(alarm)} (forest score {score:.0%}, alarm level {level:.0%})")
-        print(f"Tree:    {verdict(tree_alarm)} (score {tree_score:.0%}, alarm level {tree_level:.0%})")
-        if alarm != tree_alarm:
-            print("The models disagree, so the reasons below do not explain the verdict. Check this link yourself.")
-    else:
-        print(f"Verdict: {verdict(tree_alarm)} (tree score {tree_score:.0%}, alarm level {tree_level:.0%})")
-
-    print("\nHow the tree's score changed with each question:")
-    small = 0
-    for name, value, answer, before, after in explain(tree, row):
-        if abs(after - before) < 0.02:
-            small += 1
-            continue
-        print(f"  {name + ' = ' + format(value, 'g'):<24} {answer:<16} {before:.0%} -> {after:.0%}")
-    if small:
-        print(f"  ({small} questions changed the score by less than 2 points each)")
-
-
-if __name__ == "__main__":
-    main()
-```
+This is where a tree beats a stronger model: you can follow one link through its questions and print how each answer moved the score. `src/explain_url.py` does this with `decision_path`.
 
 ```powershell
 .venv\Scripts\python src\explain_url.py "http://secure-login.example.com/verify/account"
@@ -459,9 +374,21 @@ For emails, use `src/explain_email.py`. The email model has two parts, one that 
 
 ### Step 7: Combine both models
 
-For one email: extract the links, score the text with the email tree and each link with the URL tree, then show the highest score with its reasons. Taking the highest is a sensible start because one bad link is enough. It also adds up the false alarms of both models, so measure the combined result.
+`src/detector.py` runs three checks on an email: wording, phishing indicators and links. Two or more alarms mean phishing, and one means suspicious.
 
-Clean new emails exactly as the training data was cleaned: reuse `clean_text` from `scripts/prepare_data.py`.
+One alarm is not enough because links add up. On the training emails, the link model at its normal alarm level flagged 55% of legitimate emails that contain links. Inside emails it therefore uses a stricter level (0.60 instead of 0.45) and never decides alone.
+
+For `.eml` files, the plain and HTML versions are scored separately and the higher score counts. Otherwise a harmless plain version could hide a phishing message.
+
+`src/trusted_sites.py` lists well-known sites that skip the link models. Only their homepages are trusted, because many of them have pages that anyone can create or that forward elsewhere.
+
+```powershell
+.venv\Scripts\python src\check_email.py message.eml
+```
+
+### Step 8: Final test
+
+`src/evaluate.py` scores the saved models on the test sets. The results are in the project [README](../../../README.md#results). False alarms on links were higher than cross-validation predicted (24% against 14%). About half of that gap comes from one site, `tumblr.com`. The test sets have now been used, so any later model needs new data for a fair final score.
 
 ## 6. What the baselines show
 

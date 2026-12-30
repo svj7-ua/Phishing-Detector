@@ -1,0 +1,108 @@
+# Phishing detector
+
+Checks emails and links for signs of phishing, and shows the reasons behind each verdict. Built with decision trees and a random forest in scikit-learn.
+
+![The demo flags an example email and lists the phrases and link signs it found](images/demo.jpg)
+
+## What it does
+
+An email goes through three checks:
+
+| Check | How it works |
+|---|---|
+| Wording | A decision tree trained on the words of 6,321 emails |
+| Phishing indicators | A smaller tree that counts urgent phrases, credential words, money words, generic greetings and capital letters |
+| Links | A random forest that reads each address, without opening it |
+
+Two or more alarms mean **Looks like phishing**. One alarm means **Suspicious**.
+
+For a single link, the forest decides and a readable decision tree shows its steps. The tool says so when the two disagree.
+
+## Results
+
+These come from test data that was never used for training. Earlier versions were also scored on it during development, and a few bugs in the tool were fixed after the first final run, so treat the figures as slightly optimistic.
+
+**Whole emails**
+
+| Actual email | No warning signs | Suspicious | Looks like phishing |
+|---|---|---|---|
+| Phishing | 2.7% | 10.6% | **86.6%** |
+| Legitimate | **64.9%** | 27.9% | 7.1% |
+
+**Links**
+
+| Test set | Model | Phishing caught | Legitimate wrongly flagged |
+|---|---|---|---|
+| Domains not in training | Random forest | 91.4% | 24.4% |
+| Domains not in training | Decision tree | 93.1% | 31.8% |
+| A different collection (PhiUSIIL) | Random forest | 56.9% | 2.9% |
+
+The link results are weaker than cross-validation suggested: it predicted 14% false alarms, and the test gave 24%. One site, `tumblr.com`, causes a quarter of them. Counting each legitimate site once gives 14.7%.
+
+## What I learned: the data was the hard part
+
+Public phishing datasets contain accidental clues that make a model look far better than it is. Checks on the raw data found:
+
+| Problem | Effect | Fix |
+|---|---|---|
+| Every legitimate link in PhiUSIIL, a popular dataset, is a bare `https://www.` homepage | One rule scores F1 0.984 | Used only as an extra test |
+| The format of one column differed between phishing and legitimate emails | It identified phishing perfectly (F1 1.000) | Column removed |
+| About 40% of one phishing collection named the collector's mailbox | A name becomes a "phishing word" | Names and addresses removed |
+| The published link split shared domains between training and test | 61% of phishing test links had a known domain | New split that keeps each domain on one side |
+
+[Data/README.md](Data/README.md) has the full list.
+
+## Run it
+
+You need Python 3.12. These commands are for Windows PowerShell.
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m streamlit run src/app.py
+```
+
+The trained models are included, so the demo works straight away. From the command line:
+
+```powershell
+.venv\Scripts\python src/check_email.py message.eml
+.venv\Scripts\python src/explain_url.py "http://example.com/login"
+```
+
+To rebuild everything from the original data (about a 90 MB download):
+
+```powershell
+.venv\Scripts\python scripts/prepare_data.py
+.venv\Scripts\python src/train_url.py
+.venv\Scripts\python src/train_url_forest.py
+.venv\Scripts\python src/train_email.py
+.venv\Scripts\python src/train_email_features.py
+.venv\Scripts\python src/evaluate.py
+```
+
+## Limits
+
+- **Not for real protection.** It misses some phishing and flags legitimate mail.
+- **Old data.** The links are from 2020. The phishing emails are from about 1998 to 2022, and the legitimate ones from 2008 or earlier, so a model may partly recognize a period or style.
+- **Balanced test data.** In real mail phishing is rare, so a much larger share of alarms would be false.
+- **English only.**
+- **Links in emails are hard to evaluate.** Many phishing emails in the source data had lost theirs.
+- **Reading `.eml` files is tested by hand only.** The scores above use the text of each email, because the datasets do not include the original files.
+- **The trusted-sites list is short.** It covers the homepages of well-known sites and Wikipedia articles. It fixes visible mistakes but does not change the scores.
+
+## Project layout
+
+| Path | Contents |
+|---|---|
+| `scripts/prepare_data.py` | Downloads, cleans and splits the data |
+| `src/url_features.py`, `src/email_features.py` | Turn links and emails into numbers |
+| `src/train_*.py` | Train the four models |
+| `src/detector.py` | Combines the checks |
+| `src/app.py`, `src/check_email.py`, `src/explain_*.py` | Ways to use it |
+| `src/evaluate.py` | Final scores on the test sets |
+
+The [research guide](.claude/docs/reference/phishing-detection-research.md) covers the background, datasets and method.
+
+## Data credits
+
+All CC BY 4.0: Hannousse & Yahiouche, [Web page phishing detection](https://data.mendeley.com/datasets/c2gw7fy2j4/3); Prasad & Chandra, [PhiUSIIL](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset); Champa, Rabbi & Zibran, [Phishing Email Curated Datasets](https://zenodo.org/records/8339691). The datasets are not in this repository because they contain real people's emails and live phishing links.

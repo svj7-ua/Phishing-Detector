@@ -2,6 +2,10 @@
 
 ## Root
 - .gitignore — excludes the virtual environment and all dataset files
+- README.md — project presentation: results, findings, how to run
+- images/demo.jpg — screenshot for the README
+- .streamlit/config.toml — local-only demo, no usage statistics
+- .vscode/settings.json — lets the editor find `scripts/`
 - requirements.txt — pinned Python packages (Python 3.12)
 
 ## scripts/
@@ -9,9 +13,14 @@
 
 ## src/
 - src/explore.py — prints example links and emails
-- src/url_features.py — turns links into numbers (`feature_table`, `registered_domain`)
+- src/url_features.py — turns links into numbers (`feature_table`, `registered_domain`, `is_web_link`)
 - src/train_url.py — trains the URL tree and picks its alarm level (`TARGET_RECALL`); `--test` runs the final check
 - src/train_url_forest.py — trains the random forest that decides the URL verdict; `--test` runs the final check
+- src/detector.py — checks a whole email: text, indicators, links (`check_email`, `check_link`, `read_eml`)
+- src/check_email.py — command line for `detector.py`
+- src/app.py — Streamlit web demo
+- src/trusted_sites.py — sites that skip the link models (`is_trusted`)
+- src/evaluate.py — final scores on the test sets
 - src/train_email.py — trains and scores the email word tree
 - src/email_features.py — turns email text into readable numbers; add new features here (`email_feature_table`)
 - src/train_email_features.py — trains and scores the email feature tree

@@ -5,3 +5,4 @@ pyarrow==27.0.0
 scikit-learn==1.10.0
 scipy==1.18.1
 tldextract==5.4.0
+streamlit==1.69.0

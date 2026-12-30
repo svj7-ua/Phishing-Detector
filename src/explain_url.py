@@ -5,7 +5,8 @@ from pathlib import Path
 
 import joblib
 
-from url_features import feature_table
+from trusted_sites import is_trusted
+from url_features import feature_table, is_web_link
 
 TREE = Path("models/url_tree.joblib")
 FOREST = Path("models/url_forest.joblib")
@@ -49,12 +50,14 @@ def verdict(alarm):
 def main():
     if len(sys.argv) != 2 or not sys.argv[1].strip():
         raise SystemExit('Usage: python src/explain_url.py "link"')
+    if is_trusted(sys.argv[1]):
+        print("Verdict: no alarm (on the list in trusted_sites.py, so the models were not used)")
+        return
     if not TREE.exists():
         raise SystemExit(f"{TREE} not found. Run src/train_url.py first.")
-    try:
-        row = feature_table([sys.argv[1].strip()])  # the link is only read as text, never opened
-    except ValueError:
+    if not is_web_link(sys.argv[1].strip()):
         raise SystemExit("That is not a valid link.")
+    row = feature_table([sys.argv[1].strip()])  # the link is only read as text, never opened
 
     tree = load(TREE, row.columns)
     tree_score, tree_level, tree_alarm = judge(tree, row)

@@ -95,5 +95,16 @@ def url_features(url):
     }
 
 
+def is_web_link(url):
+    """True if a browser could open this as a web page: http or https, with a real site name or number."""
+    try:
+        parts = urlsplit(url if "://" in url else "http://" + url)
+        host = re.sub("[\u3002\uff0e\uff61]", ".", parts.hostname or "")  # browsers accept these as dots
+    except ValueError:
+        return False
+    real_host = "." in host.strip(".") or ":" in host or bool(re.fullmatch(r"\d+|0x[0-9a-f]+", host))
+    return parts.scheme in ("http", "https") and real_host and not re.match(r"(?:javascript|data|mailto):", url, re.I)
+
+
 def feature_table(urls):
     return pd.DataFrame([url_features(u) for u in urls])
