@@ -4,7 +4,7 @@
 - .gitignore — excludes the virtual environment and all dataset files
 - README.md — project presentation: results, findings, how to run
 - images/demo.jpg — screenshot for the README
-- .streamlit/config.toml — local-only demo, no usage statistics
+- .streamlit/config.toml — 5 MB upload limit, no usage statistics (Community Cloud turns them back on)
 - .vscode/settings.json — lets the editor find `scripts/`
 - requirements.txt — pinned Python packages (Python 3.12)
 

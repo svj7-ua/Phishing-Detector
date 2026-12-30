@@ -1,5 +1,5 @@
 # file: src/app.py
-"""Web demo.  Run it with:  .venv/Scripts/python -m streamlit run src/app.py"""
+"""Web demo.  Run it with:  .venv/Scripts/python -m streamlit run src/app.py --server.address localhost"""
 import joblib
 import streamlit as st
 
@@ -116,7 +116,8 @@ def link_tab(saved, tree):
 
 st.set_page_config(page_title="Phishing detector", page_icon="🎣")
 st.title("Phishing detector")
-st.write("Checks an email's wording, known phishing indicators and links, and shows why. Nothing you paste leaves this computer.")
+st.write("Checks an email's wording, known phishing indicators and links, and shows why. Links are never opened.")
+st.caption("If you opened this page on a website, your text is sent to its server. Do not paste private emails there.")
 try:
     saved_models, url_tree = models()
 except FileNotFoundError as error:

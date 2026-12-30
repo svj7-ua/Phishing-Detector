@@ -59,10 +59,10 @@ You need Python 3.12. These commands are for Windows PowerShell.
 ```powershell
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m streamlit run src/app.py
+.venv\Scripts\python -m streamlit run src/app.py --server.address localhost
 ```
 
-The trained models are included, so the demo works straight away. From the command line:
+The trained models are included, so the demo works straight away. The last option keeps the demo reachable from your computer only. From the command line:
 
 ```powershell
 .venv\Scripts\python src/check_email.py message.eml
@@ -79,6 +79,17 @@ To rebuild everything from the original data (about a 90 MB download):
 .venv\Scripts\python src/train_email_features.py
 .venv\Scripts\python src/evaluate.py
 ```
+
+## Put the demo online
+
+[Streamlit Community Cloud](https://share.streamlit.io) can run the demo from a GitHub repository:
+
+1. Push this repository to GitHub.
+2. On Streamlit Community Cloud, choose **Create app** and pick the repository and branch.
+3. Set the file path to `src/app.py`.
+4. Under **Advanced settings**, choose Python 3.12.
+
+Online, whatever visitors paste is sent to the server, so the page asks them not to paste private emails.
 
 ## Limits
 
