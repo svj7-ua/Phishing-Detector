@@ -10,6 +10,8 @@ import re
 import unicodedata
 import urllib.request
 import zipfile
+from email.errors import HeaderParseError
+from email.header import decode_header, make_header
 from pathlib import Path
 
 import pandas as pd
@@ -58,9 +60,21 @@ EMAIL_RE = re.compile(r"\S+@\S+\.\w+")
 COLLECTOR_RE = re.compile(r"\b(?:jose|nazario|monkey(?:\.org)?)\b", re.I)
 
 
+# Encoded header text such as "=?UTF-8?B?TmV0ZmxpeA==?=". Only phishing emails still had it, so it leaks the label.
+ENCODED_RE = re.compile(r"=\?[\w-]+\?[bq]\?[^?]*\?=(?:\s+=\?[\w-]+\?[bq]\?[^?]*\?=)*", re.I)
+
+
+def decode_words(match):
+    try:
+        return str(make_header(decode_header(match.group())))
+    except (HeaderParseError, LookupError, UnicodeError):
+        return " "  # damaged or unknown encoding: drop it
+
+
 def clean_text(text):
     """Remove clues that come from how the data was collected rather than from phishing itself."""
-    text = unicodedata.normalize("NFKC", "" if pd.isna(text) else str(text))
+    text = ENCODED_RE.sub(decode_words, "" if pd.isna(text) else str(text))
+    text = unicodedata.normalize("NFKC", text)
     text = URL_RE.sub(" ", text)  # links were lost from many phishing emails but kept in legitimate ones
     text = EMAIL_RE.sub(" ", text)
     text = COLLECTOR_RE.sub(" ", text)

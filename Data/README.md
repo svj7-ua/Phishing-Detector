@@ -14,8 +14,8 @@ The CSVs are not committed to git: they contain live phishing links and real peo
 | `Train_Data/urls_train.csv` | 4,572 / 4,571 | Train and tune the URL model |
 | `Test_Data/urls_test.csv` | 1,143 / 1,143 | Final URL score, once |
 | `Test_Data/urls_external_phiusiil.csv` | 10,000 / 10,000 | Does the URL model work on another collection? |
-| `Train_Data/emails_train.csv` | 2,521 / 3,801 | Train and tune the email model |
-| `Test_Data/emails_test.csv` | 630 / 950 | Final email score, once |
+| `Train_Data/emails_train.csv` | 2,521 / 3,800 | Train and tune the email model |
+| `Test_Data/emails_test.csv` | 630 / 951 | Final email score, once |
 | `Test_Data/emails_external_enron_spam.csv` | 2,000 / 2,000 (spam) | False alarms on unseen mail; how ordinary spam is treated |
 
 `Raw/` holds the original downloads.
@@ -42,6 +42,7 @@ The CSVs are not committed to git: they contain live phishing links and real peo
 | In `Nazario_5.csv`, "year is 2015 or later" identifies phishing almost perfectly (F1 0.999) | `date` dropped |
 | About 40% of Nazario phishing emails name the collector's mailbox | Email addresses and the collector's name removed |
 | Links were lost from many Nazario phishing emails but kept in legitimate ones | URLs removed from email text; the URL model judges links |
+| About 3% of phishing emails, and no legitimate ones, had encoded subjects such as `=?UTF-8?B?...` | Subjects decoded to normal text |
 | Repeated emails and shared templates | Exact duplicates removed; near-duplicates kept on one side of the split |
 | PhiUSIIL uses `1` = legitimate | Label flipped |
 
