@@ -14,6 +14,7 @@ Explainable phishing detector for emails and links. Method: [research and starte
 
 ## In progress
 - Publishing the demo: the user creates the GitHub repository and the Streamlit app
+- False alarms on links with tracking codes: the user is writing the fix, Claude guides and reviews. Plan: `scripts/prepare_data.py` adds a copy of every training link, both classes, with random tracking codes; retrain both URL models; build a new test set of real recent links. Never add codes to legitimate links only: phishing with a code was then caught 52% of the time instead of 90%
 
 ## Next
 1. Automated tests for the feature files, `detector.py` and `trusted_sites.py`
