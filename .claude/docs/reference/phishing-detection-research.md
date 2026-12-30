@@ -17,7 +17,7 @@ Scores to beat, from the starter code in this guide:
 |---|---|---|---|---|
 | URL tree | Our test set (unseen domains) | 0.745 | 0.855 | 0.796 |
 | URL tree | PhiUSIIL (different collection) | 0.925 | 0.507 | 0.655 |
-| Email tree | Our test set | 0.952 | 0.952 | 0.952 |
+| Email tree | Our test set | 0.948 | 0.946 | 0.947 |
 
 ## 2. Background
 
@@ -239,6 +239,43 @@ joblib.dump(model, "models/url_tree.joblib")
 
 **The rule that matters most:** while you are changing features or settings, look only at the cross-validation score. Comment out the test loop and run it once at the end. If you tune against the test set, its score stops meaning anything.
 
+#### Improving recall
+
+The code above is the starting point. The version in `src/` goes further, in two steps:
+
+1. **Better features.** Reading the phishing links the tree missed showed brand names in the wrong place, free hosting and hacked WordPress folders. Each became a feature.
+2. **A chosen alarm level.** A tree raises an alarm at a score of 50% by default. `train_url.py` now picks the level that reaches `TARGET_RECALL` in cross-validation.
+
+| Cross-validation, catching 90% of phishing | Legitimate wrongly flagged |
+|---|---|
+| Starting features | 37% |
+| Features from missed phishing | 27% |
+| Plus features from false alarms | 20% |
+
+Lowering the alarm level alone raises recall but adds false alarms. Better features are what make the trade cheaper. The third row came from the opposite question: which legitimate links are flagged? Mostly ordinary pages with readable addresses. `slug_words` and `content_words` recognize those, and `mixed_code_length` spots random-looking codes. `content_words` is the least certain, because its word list was chosen after reading errors in the same data.
+
+"Starts with `www`" also lowered false alarms, but was left out: it reflects how the links were collected, and attackers can add it for free.
+
+The test set was last run before the false-alarm features were added. In that version, recall rose from 85.5% to 90.2% while false alarms stayed about the same (29.2% to 29.7%). On PhiUSIIL, recall rose from 50.7% to 54.1%. The test sets now run only with `--test`.
+
+#### A random forest beside the tree
+
+A random forest averages many trees, here 300, each trained on a different sample. Averages over four cross-validation splits:
+
+| Phishing caught | Tree: legitimate wrongly flagged | Forest: legitimate wrongly flagged |
+|---|---|---|
+| 85% | 15% | 9% |
+| 90% | 21% | 14.5% |
+| 95% | 36% | 23% |
+
+The forest is more accurate, but nobody can read 300 trees. So the forest decides and the tree gives the reasons. In cross-validation they disagree on 8.4% of links, and the forest is right in 67% of those. `explain_url.py` says when they disagree, because the tree's reasons then do not explain the verdict.
+
+```powershell
+.venv\Scripts\python src\train_url_forest.py
+```
+
+After changing `url_features.py`, retrain both models. The forest has not been run on the test sets yet.
+
 ### Step 4: Train the email tree
 
 TF-IDF gives each word a score: high when it is frequent in this email and rare elsewhere. Create `src/train_email.py`:
@@ -286,7 +323,25 @@ joblib.dump(model, "models/email_tree.joblib")
 .venv\Scripts\python src\train_email.py
 ```
 
-Always read the list of important words. `account`, `money`, `dear` and `click` make sense. `wrote`, `list` and `utf` do not: they reveal mailing lists and file encoding. Try removing such words and see what the score does.
+Always read the list of important words. `account`, `money`, `dear` and `click` make sense. `wrote`, `posting` and `enron` do not: they reveal mailing lists and one company's mail. Try removing such words and see what the score does.
+
+#### A second email model with your own features
+
+`src/email_features.py` counts things a person can understand: urgent phrases, credential words, money words, generic greetings and the share of capital letters. Add your own ideas there, then run:
+
+```powershell
+.venv\Scripts\python src\train_email_features.py
+```
+
+It is a separate, smaller tree. On the test set:
+
+| Email model | F1 | Phishing caught | Legitimate wrongly flagged |
+|---|---|---|---|
+| Words | 0.947 | 94.6% | 7.8% |
+| Your features | 0.878 | 88.0% | 18.7% |
+| Alarm only when both agree | not measured | 85.5% | 3.3% |
+
+The feature model is weaker alone but makes different mistakes, so the two are useful together. Its starting cross-validation F1 is 0.877.
 
 ### Step 5: Read the results
 
@@ -299,7 +354,7 @@ Always read the list of important words. `account`, `money`, `dear` and `click` 
 
 Do not lead with accuracy. If 1% of mail is phishing, a model that never raises an alarm is 99% accurate and useless.
 
-The same effect hits precision. Our email tree catches 95.2% of phishing and wrongly flags 7.3% of legitimate mail. That sounds good, but if 1% of incoming mail were phishing, only about **12% of its alarms would be real**. Put that calculation in your write-up; few beginner projects do.
+The same effect hits precision. Our email tree catches 94.6% of phishing and wrongly flags 7.8% of legitimate mail. That sounds good, but if 1% of incoming mail were phishing, only about **11% of its alarms would be real**. Put that calculation in your write-up; few beginner projects do.
 
 ### Step 6: Explain each verdict
 
@@ -307,21 +362,87 @@ This is where a tree beats a stronger model. Create `src/explain_url.py`:
 
 ```python
 # file: src/explain_url.py
+"""Judge one link. The forest decides, because it is more accurate; the tree gives the reasons, because it is readable."""
 import sys
+from pathlib import Path
 
 import joblib
 
 from url_features import feature_table
 
-model = joblib.load("models/url_tree.joblib")  # only load model files you created yourself
-row = feature_table([sys.argv[1]])
-print(f"Phishing score: {model.predict_proba(row)[0, 1]:.0%}")
+TREE = Path("models/url_tree.joblib")
+FOREST = Path("models/url_forest.joblib")
 
-tree = model.tree_
-for node in model.decision_path(row).indices[:-1]:  # the last node is the answer, not a question
-    name = row.columns[tree.feature[node]]
-    value, limit = row.iloc[0][name], tree.threshold[node]
-    print(f"  {name} = {value:g} ({'at most' if value <= limit else 'more than'} {limit:.2f})")
+
+def judge(model, row):
+    """Return the phishing score, the alarm level chosen in training, and whether the score reaches it."""
+    score = model.predict_proba(row)[0, list(model.classes_).index(1)]
+    level = getattr(model, "alarm_level", 0.5)
+    return score, level, score >= level
+
+
+def explain(model, row):
+    """Return one step per question the tree asked: (feature, value, answer, score before, score after)."""
+    tree = model.tree_
+    phishing = list(model.classes_).index(1)
+
+    path = model.decision_path(row).indices
+    scores = [tree.value[node][0][phishing] / tree.value[node][0].sum() for node in path]
+    steps = []
+    for i, node in enumerate(path[:-1]):  # the last node is the answer, not a question
+        name = row.columns[tree.feature[node]]
+        value, limit = row.iloc[0][name], tree.threshold[node]
+        answer = f"{'at most' if value <= limit else 'more than'} {limit:g}"
+        steps.append((name, value, answer, scores[i], scores[i + 1]))
+    return steps
+
+
+def load(path, columns):
+    """Load a model and check that it was trained with the current features."""
+    model = joblib.load(path)  # only load model files you created yourself
+    if list(model.feature_names_in_) != list(columns):
+        raise SystemExit(f"{path} was trained with different features. Run its training script again.")
+    return model
+
+
+def verdict(alarm):
+    return "looks like phishing" if alarm else "no alarm"
+
+
+def main():
+    if len(sys.argv) != 2 or not sys.argv[1].strip():
+        raise SystemExit('Usage: python src/explain_url.py "link"')
+    if not TREE.exists():
+        raise SystemExit(f"{TREE} not found. Run src/train_url.py first.")
+    try:
+        row = feature_table([sys.argv[1].strip()])  # the link is only read as text, never opened
+    except ValueError:
+        raise SystemExit("That is not a valid link.")
+
+    tree = load(TREE, row.columns)
+    tree_score, tree_level, tree_alarm = judge(tree, row)
+    if FOREST.exists():
+        score, level, alarm = judge(load(FOREST, row.columns), row)
+        print(f"Verdict: {verdict(alarm)} (forest score {score:.0%}, alarm level {level:.0%})")
+        print(f"Tree:    {verdict(tree_alarm)} (score {tree_score:.0%}, alarm level {tree_level:.0%})")
+        if alarm != tree_alarm:
+            print("The models disagree, so the reasons below do not explain the verdict. Check this link yourself.")
+    else:
+        print(f"Verdict: {verdict(tree_alarm)} (tree score {tree_score:.0%}, alarm level {tree_level:.0%})")
+
+    print("\nHow the tree's score changed with each question:")
+    small = 0
+    for name, value, answer, before, after in explain(tree, row):
+        if abs(after - before) < 0.02:
+            small += 1
+            continue
+        print(f"  {name + ' = ' + format(value, 'g'):<24} {answer:<16} {before:.0%} -> {after:.0%}")
+    if small:
+        print(f"  ({small} questions changed the score by less than 2 points each)")
+
+
+if __name__ == "__main__":
+    main()
 ```
 
 ```powershell
@@ -329,6 +450,12 @@ for node in model.decision_path(row).indices[:-1]:  # the last node is the answe
 ```
 
 The score is the share of phishing among similar training examples. It is not a real-world probability.
+
+For emails, use `src/explain_email.py`. The email model has two parts, one that turns words into numbers (`model[0]`) and the tree (`model[-1]`), so the script reads both. It shows each word the tree checked and how it moved the score, then does the same for the feature model:
+
+```powershell
+.venv\Scripts\python src\explain_email.py "Dear customer, confirm your payment details"
+```
 
 ### Step 7: Combine both models
 
@@ -346,8 +473,8 @@ These runs check that the data is usable. They are a starting point, not finishe
 | A random forest helps a little | F1 0.828 on the same test |
 | Performance drops on another collection | Recall falls from 0.855 to 0.507 on PhiUSIIL |
 | Splitting by domain gives a lower score | 0.796, against 0.828 on the published random split. Training sizes differ, so not all of the gap is leakage |
-| For email text, a tree is not the best choice | Logistic regression reaches F1 0.993, against 0.952 |
-| Email false alarms rise on unseen mail | 11.7% of legitimate Enron emails flagged, against 7.3% |
+| For email text, a tree is not the best choice | Logistic regression reaches F1 0.982, against 0.947 |
+| Email false alarms rise on unseen mail | 11.5% of legitimate Enron emails flagged, against 7.8% |
 
 Treat the email scores with caution. The phishing and legitimate emails come from different years and sources, so part of that 0.95 is the model recognizing era and style. This data cannot fix that; more recent legitimate email would.
 
@@ -371,7 +498,7 @@ A claim you can defend in an interview: _"Catches X% of phishing links from doma
 | 1. Explore | A notebook has three charts and a list of feature ideas |
 | 2. URL tree | Step 3 runs and you can explain its top three questions |
 | 3. Email tree | Step 4 runs and you have questioned its top 20 words |
-| 4. Improve | Cross-validation F1 beats the starting point (URL 0.799, email 0.955) |
+| 4. Improve | Cross-validation beats the current version (URL forest: 14% false alarms at 90% recall; email: F1 0.950) |
 | 5. Combine | One command analyzes a whole email |
 | 6. Publish | Demo, README and results table are done |
 

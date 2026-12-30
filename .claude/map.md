@@ -7,6 +7,23 @@
 ## scripts/
 - scripts/prepare_data.py — downloads and hash-checks the raw data, cleans it, writes the train/test CSVs (`clean_text`, `registered_domain`)
 
+## src/
+- src/explore.py — prints example links and emails
+- src/url_features.py — turns links into numbers (`feature_table`, `registered_domain`)
+- src/train_url.py — trains the URL tree and picks its alarm level (`TARGET_RECALL`); `--test` runs the final check
+- src/train_url_forest.py — trains the random forest that decides the URL verdict; `--test` runs the final check
+- src/train_email.py — trains and scores the email word tree
+- src/email_features.py — turns email text into readable numbers; add new features here (`email_feature_table`)
+- src/train_email_features.py — trains and scores the email feature tree
+- src/explain_url.py — judges one link: the forest decides, the tree gives the reasons (`judge`, `explain`)
+- src/explain_email.py — explains one email with both email models (`explain_words`, `explain_features`)
+
+## models/
+- models/url_tree.joblib — trained URL tree (reasons)
+- models/url_forest.joblib — trained URL forest (verdict)
+- models/email_tree.joblib — trained email word tree
+- models/email_features_tree.joblib — trained email feature tree
+
 ## Data/
 - Data/README.md — data card: files, columns, sources, fixes, known limits
 - Data/Raw/ — original downloads (not in git)
