@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 2026-12-30_
+_Last updated: 2026-12-31_
 
 ## Current goal
 Explainable phishing detector for emails and links. Method: [research and starter guide](docs/reference/phishing-detection-research.md). Results: `README.md`.
@@ -8,24 +8,25 @@ Explainable phishing detector for emails and links. Method: [research and starte
 ## Done
 - Data prepared, leaks removed, four models trained
 - Whole-email check, trusted-sites list, web demo, README
-- Final test run with `src/evaluate.py`
-- Independent review done; every confirmed problem that affects verdicts was fixed and re-tested
-- Demo prepared for Streamlit Community Cloud (steps in `README.md`)
+- Tracking codes: every training link, both classes, has a copy with random codes (`add_tracking`, written by the user)
+- Recent links from live feeds added and both link models retrained ([ADR-001](docs/adr/ADR-001-modern-link-data.md))
+- Site popularity feature added and both link models retrained ([ADR-003](docs/adr/ADR-003-open-services-only-when-checking.md)). `TARGET_RECALL` stays at 0.90
+- New test set `urls_modern_test.csv`, scored by `src/evaluate.py`
 
 ## In progress
 - Publishing the demo: the user creates the GitHub repository and the Streamlit app
-- False alarms on links with tracking codes: the user is writing the fix, Claude guides and reviews. Plan: `scripts/prepare_data.py` adds a copy of every training link, both classes, with random tracking codes; retrain both URL models; build a new test set of real recent links. Never add codes to legitimate links only: phishing with a code was then caught 52% of the time instead of 90%
 
 ## Next
 1. Automated tests for the feature files, `detector.py` and `trusted_sites.py`
-2. Make the email wording model less dependent on the word "account"
-3. Try recent links and emails
+2. Fewer false alarms on legitimate links to form, file and link-page services: nearly all are flagged
+3. Make the email wording model less dependent on the word "account"
 
 ## Blockers / notes
-- Test results: links 91.4% caught, 24.4% wrongly flagged; whole emails 86.6% caught, 7.1% wrongly flagged as phishing
-- The test sets are used up: a changed model needs new data for a fair final score
+- Back up `Data/Raw/modern/`: it is not in git and a new download gives different links
+- `urls_modern_test.csv` was looked at while choosing the training data, so its scores are slightly optimistic. The older test sets are used up too
+- Wikipedia allows few requests per minute; collecting from it takes several minutes
 - `pyarrow` stays below 27 because Streamlit 1.69.0 requires it
 - The demo has not been run on Linux yet; packages for it were only resolved
 - Locally, start the demo with `--server.address localhost` so other devices cannot reach it
-- After changing `src/url_features.py`, retrain both URL models
+- After changing `src/url_features.py`, retrain both URL models. Exception: `OPEN_SERVICES` is used only when checking. Never add to `FREE_HOSTS` by looking at phishing in the data (ADR-003)
 - `.eml` reading was checked by hand only; the datasets have no original files

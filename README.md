@@ -26,18 +26,23 @@ These come from test data that was never used for training. Earlier versions wer
 
 | Actual email | No warning signs | Suspicious | Looks like phishing |
 |---|---|---|---|
-| Phishing | 2.7% | 10.6% | **86.6%** |
-| Legitimate | **64.9%** | 27.9% | 7.1% |
+| Phishing | 2.7% | 10.8% | **86.4%** |
+| Legitimate | **72.9%** | 22.2% | 4.9% |
 
 **Links**
 
 | Test set | Model | Phishing caught | Legitimate wrongly flagged |
 |---|---|---|---|
-| Domains not in training | Random forest | 91.4% | 24.4% |
-| Domains not in training | Decision tree | 93.1% | 31.8% |
-| A different collection (PhiUSIIL) | Random forest | 56.9% | 2.9% |
+| 2020 links, sites not in training | Random forest | 92.2% | 17.3% |
+| 2020 links, sites not in training | Decision tree | 94.3% | 27.3% |
+| Recent links, sites not in training (PhishTank / news / Hacker News) | Random forest | 87.7% | 1.5% / 10.4% |
+| Recent links from live feeds (OpenPhish / Mastodon) | Random forest | 92.2% | 9.8% |
+| New links from 21 well-known platforms, such as YouTube and X | Random forest | | 0.5% |
+| A different collection, homepages only (PhiUSIIL) | Random forest | 64.2% | 15.2% |
 
-The link results are weaker than cross-validation suggested: it predicted 14% false alarms, and the test gave 24%. One site, `tumblr.com`, causes a quarter of them. Counting each legitimate site once gives 14.7%.
+The first version was trained on links from 2020 only. It wrongly flagged 42% of the platform links and 22% of the Mastodon links, because it had never seen a YouTube or X address. Adding recent links fixed that, but homepages of unknown sites were then flagged more often (3% before, 24% after), because much recent phishing uses a bare domain. Telling the model how popular a site is brought that down to 15%.
+
+Popularity has a trap: phishing is often hosted on popular services where anyone can publish. A longer list of those services looked like an improvement in cross-validation, but the services had been picked from the phishing in the training data. The model learned that popular sites missing from the list were safe, and caught only 46% of phishing on popular sites it had not seen. The list is now used only when checking a link, never in training, and the figure is 85%.
 
 ## What I learned: the data was the hard part
 
@@ -69,9 +74,10 @@ The trained models are included, so the demo works straight away. The last optio
 .venv\Scripts\python src/explain_url.py "http://example.com/login"
 ```
 
-To rebuild everything from the original data (about a 90 MB download):
+To rebuild everything from the original data (about a 90 MB download). The first script reads live feeds and takes several minutes, so your links and scores will differ a little:
 
 ```powershell
+.venv\Scripts\python scripts/collect_modern_urls.py
 .venv\Scripts\python scripts/prepare_data.py
 .venv\Scripts\python src/train_url.py
 .venv\Scripts\python src/train_url_forest.py
@@ -94,7 +100,9 @@ Online, whatever visitors paste is sent to the server, so the page asks them not
 ## Limits
 
 - **Not for real protection.** It misses some phishing and flags legitimate mail.
-- **Old data.** The links are from 2020. The phishing emails are from about 1998 to 2022, and the legitimate ones from 2008 or earlier, so a model may partly recognize a period or style.
+- **Only platforms it was shown.** Links to a social platform missing from the training list are often flagged.
+- **Form, file-sharing and link-page services.** Legitimate links to them are nearly always flagged.
+- **Old emails.** The phishing emails are from about 1998 to 2022, and the legitimate ones from 2008 or earlier, so a model may partly recognize a period or style.
 - **Balanced test data.** In real mail phishing is rare, so a much larger share of alarms would be false.
 - **English only.**
 - **Links in emails are hard to evaluate.** Many phishing emails in the source data had lost theirs.
@@ -105,6 +113,7 @@ Online, whatever visitors paste is sent to the server, so the page asks them not
 
 | Path | Contents |
 |---|---|
+| `scripts/collect_modern_urls.py` | Collects recent links from public feeds |
 | `scripts/prepare_data.py` | Downloads, cleans and splits the data |
 | `src/url_features.py`, `src/email_features.py` | Turn links and emails into numbers |
 | `src/train_*.py` | Train the four models |
@@ -116,4 +125,6 @@ The [research guide](.claude/docs/reference/phishing-detection-research.md) cove
 
 ## Data credits
 
-All CC BY 4.0: Hannousse & Yahiouche, [Web page phishing detection](https://data.mendeley.com/datasets/c2gw7fy2j4/3); Prasad & Chandra, [PhiUSIIL](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset); Champa, Rabbi & Zibran, [Phishing Email Curated Datasets](https://zenodo.org/records/8339691). The datasets are not in this repository because they contain real people's emails and live phishing links.
+Recent links: [Hacker News](https://hn.algolia.com/api), [GDELT](https://www.gdeltproject.org/), [Wikipedia](https://www.wikipedia.org/), [Mastodon](https://joinmastodon.org/), [PhishTank](https://phishtank.org/) and [OpenPhish](https://openphish.com/). Site popularity: [Tranco](https://tranco-list.eu/list/WNVV9) (Le Pochat et al., NDSS 2019).
+
+The rest is CC BY 4.0: Hannousse & Yahiouche, [Web page phishing detection](https://data.mendeley.com/datasets/c2gw7fy2j4/3); Prasad & Chandra, [PhiUSIIL](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset); Champa, Rabbi & Zibran, [Phishing Email Curated Datasets](https://zenodo.org/records/8339691). The datasets are not in this repository because they contain real people's emails and live phishing links.

@@ -118,7 +118,7 @@ LINK_SIGNS = {  # feature: (smallest value that counts, what to tell the person)
     "is_ip": (1, "a number instead of a site name"),
     "has_at": (1, "an @ sign, which can hide the real site"),
     "has_punycode": (1, "special characters that can imitate other letters"),
-    "free_host": (1, "a free hosting or link-shortening service"),
+    "free_host": (1, "a service where anyone can publish a page or forward a link"),
     "hacked_site_path": (1, "a folder typical of hacked websites"),
     "suspicious_words": (1, "words such as login, verify or account"),
     "mixed_code_length": (10, "a long random-looking code"),

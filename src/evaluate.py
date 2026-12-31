@@ -39,6 +39,18 @@ def links(models):
         print(f"  trusted links: {(trusted & (y == 0)).sum()} legitimate, {(trusted & (y == 1)).sum()} phishing")
 
 
+def modern_links(models):
+    """Recent links. Each source holds one class only, so it gives either phishing caught or legitimate flagged."""
+    test = pd.read_csv(TEST / "urls_modern_test.csv")
+    forest = models["links"]
+    test["alarm"] = forest.predict_proba(feature_table(test["url"]))[:, 1] >= forest.alarm_level
+    test.loc[test["url"].map(is_trusted), "alarm"] = False
+    print("Links: recent (2024 onwards), forest + trusted sites")
+    for (part, label, source), group in test.groupby(["part", "label", "source"]):
+        result = "caught" if label else "wrongly flagged"
+        print(f"  {part:<13} {source:<11} {len(group):>5} links   {result:<15} {group['alarm'].mean():6.1%}")
+
+
 def text_models(models):
     for file, title in (("emails_test", "Emails: test set"), ("emails_external_enron_spam", "Emails: Enron (1 = spam)")):
         test = pd.read_csv(TEST / f"{file}.csv")
@@ -70,5 +82,6 @@ def whole_emails(models):
 if __name__ == "__main__":
     saved = load_models()
     links(saved)
+    modern_links(saved)
     text_models(saved)
     whole_emails(saved)

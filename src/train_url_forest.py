@@ -20,12 +20,12 @@ from url_features import feature_table, registered_domain
 TARGET_RECALL = 0.90  # keep the same value as in train_url.py, so the two models are comparable
 
 train = pd.read_csv("Data/Train_Data/urls_train.csv")
-X, y = feature_table(train["url"]), train["label"]
+X, y = feature_table(train["url"], training=True), train["label"]
 domains = train["url"].map(registered_domain)
 folds = StratifiedGroupKFold(5, shuffle=True, random_state=42)  # keeps each domain in one fold
 
 # 300 trees, each trained on a different random sample; the score is their average
-model = RandomForestClassifier(n_estimators=300, min_samples_leaf=5, random_state=42, n_jobs=4)
+model = RandomForestClassifier(n_estimators=300, min_samples_leaf=5, random_state=42, n_jobs=8)
 
 # Score every training link with a forest that never saw its domain, then pick the alarm level
 scores = cross_val_predict(model, X, y, groups=domains, cv=folds, method="predict_proba")[:, 1]

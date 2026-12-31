@@ -9,11 +9,12 @@
 - requirements.txt — pinned Python packages (Python 3.12)
 
 ## scripts/
+- scripts/collect_modern_urls.py — collects recent links from live feeds into `Data/Raw/modern/`, one CSV per source (`PLATFORMS`); run before `prepare_data.py`
 - scripts/prepare_data.py — downloads and hash-checks the raw data, cleans it, writes the train/test CSVs (`clean_text`, `registered_domain`)
 
 ## src/
 - src/explore.py — prints example links and emails
-- src/url_features.py — turns links into numbers (`feature_table`, `registered_domain`, `is_web_link`)
+- src/url_features.py — turns links into numbers (`feature_table`, `popularity`, `FREE_HOSTS` for training, `OPEN_SERVICES` for checking, `registered_domain`, `is_web_link`)
 - src/train_url.py — trains the URL tree and picks its alarm level (`TARGET_RECALL`); `--test` runs the final check
 - src/train_url_forest.py — trains the random forest that decides the URL verdict; `--test` runs the final check
 - src/detector.py — checks a whole email: text, indicators, links (`check_email`, `check_link`, `read_eml`)
@@ -32,9 +33,10 @@
 - models/url_forest.joblib — trained URL forest (verdict)
 - models/email_tree.joblib — trained email word tree
 - models/email_features_tree.joblib — trained email feature tree
+- models/popular_sites.txt.gz — top 100,000 sites (Tranco), read by `url_features.py`; built by `prepare_data.py`
 
 ## Data/
 - Data/README.md — data card: files, columns, sources, fixes, known limits
 - Data/Raw/ — original downloads (not in git)
 - Data/Train_Data/ — `urls_train.csv`, `emails_train.csv` (not in git)
-- Data/Test_Data/ — `urls_test.csv`, `emails_test.csv`, plus external sets `urls_external_phiusiil.csv` and `emails_external_enron_spam.csv` (not in git)
+- Data/Test_Data/ — `urls_test.csv`, `urls_modern_test.csv`, `emails_test.csv`, plus external sets `urls_external_phiusiil.csv` and `emails_external_enron_spam.csv` (not in git)

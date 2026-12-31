@@ -18,7 +18,7 @@ from url_features import feature_table, registered_domain
 TARGET_RECALL = 0.90  # how much phishing to catch; higher also means more false alarms
 
 train = pd.read_csv("Data/Train_Data/urls_train.csv")
-X, y = feature_table(train["url"]), train["label"]
+X, y = feature_table(train["url"], training=True), train["label"]
 domains = train["url"].map(registered_domain)
 folds = StratifiedGroupKFold(5, shuffle=True, random_state=42)  # keeps each domain in one fold
 
@@ -27,7 +27,7 @@ search = GridSearchCV(
     {"max_depth": [6, 8, 12, None], "min_samples_leaf": [5, 10, 20, 50], "ccp_alpha": [0, 0.0003, 0.0005, 0.001]},
     scoring="average_precision",  # rewards ranking phishing above legitimate, whatever the alarm level
     cv=folds,
-    n_jobs=2,
+    n_jobs=8,
 )
 search.fit(X, y, groups=domains)
 model = search.best_estimator_
