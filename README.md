@@ -1,5 +1,7 @@
 # Phishing detector
 
+[![CI](https://github.com/svj7-ua/Phishing-Detector/actions/workflows/ci.yml/badge.svg)](https://github.com/svj7-ua/Phishing-Detector/actions/workflows/ci.yml)
+
 Checks emails and links for signs of phishing, and shows the reasons behind each verdict. Built with decision trees and a random forest in scikit-learn.
 
 ![The demo flags an example email and lists the phrases and link signs it found](images/demo.jpg)
@@ -86,6 +88,26 @@ To rebuild everything from the original data (about a 90 MB download). The first
 .venv\Scripts\python src/evaluate.py
 ```
 
+## Tests
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m pytest
+```
+
+They cover the link and email features, the trusted list, reading `.eml` files, how the three checks combine, the data cleaning, the published models, the demo and the command line. They need no dataset and open no link. GitHub Actions runs them on Linux and Windows.
+
+The tests check that the tool behaves as intended. How often it is right is a different question, answered by `src/evaluate.py` and the tables above.
+
+## How AI was used
+
+I built this project with Claude Code as development support. It researched the datasets, wrote most of the code, the tests and the documentation, and reviewed what I wrote. I set the goal, made the decisions that tuned the models and tried the tool on real links. I also wrote some parts myself, to learn how training data is prepared.
+
+Two examples of how that worked:
+
+- **My idea replaced the assistant's.** The tool flagged a real news link because of its long tracking code. The assistant suggested removing known tracking parameters. I proposed training with copies of the links that carry random codes, and wrote that step (`add_tracking` in `scripts/prepare_data.py`). Testing it first showed that adding codes only to legitimate links fails: the model then caught just 52% of phishing links with a code. So both classes get copies.
+- **A better score was wrong.** A longer list of open-publishing services improved cross-validation, but a separate check showed that the model caught only 46% of phishing on popular sites it had not seen. [ADR-003](.claude/docs/adr/ADR-003-open-services-only-when-checking.md) explains the fix.
+
 ## Put the demo online
 
 [Streamlit Community Cloud](https://share.streamlit.io) can run the demo from a GitHub repository:
@@ -106,7 +128,7 @@ Online, whatever visitors paste is sent to the server, so the page asks them not
 - **Balanced test data.** In real mail phishing is rare, so a much larger share of alarms would be false.
 - **English only.**
 - **Links in emails are hard to evaluate.** Many phishing emails in the source data had lost theirs.
-- **Reading `.eml` files is tested by hand only.** The scores above use the text of each email, because the datasets do not include the original files.
+- **Reading `.eml` files is tested only with small made-up messages.** The scores above use the text of each email, because the datasets do not include the original files.
 - **The trusted-sites list is short.** It covers the homepages of well-known sites and Wikipedia articles. It fixes visible mistakes but does not change the scores.
 
 ## Project layout
@@ -120,6 +142,7 @@ Online, whatever visitors paste is sent to the server, so the page asks them not
 | `src/detector.py` | Combines the checks |
 | `src/app.py`, `src/check_email.py`, `src/explain_*.py` | Ways to use it |
 | `src/evaluate.py` | Final scores on the test sets |
+| `tests/` | Automated tests |
 
 The [research guide](.claude/docs/reference/phishing-detection-research.md) covers the background, datasets and method.
 
@@ -128,3 +151,7 @@ The [research guide](.claude/docs/reference/phishing-detection-research.md) cove
 Recent links: [Hacker News](https://hn.algolia.com/api), [GDELT](https://www.gdeltproject.org/), [Wikipedia](https://www.wikipedia.org/), [Mastodon](https://joinmastodon.org/), [PhishTank](https://phishtank.org/) and [OpenPhish](https://openphish.com/). Site popularity: [Tranco](https://tranco-list.eu/list/WNVV9) (Le Pochat et al., NDSS 2019).
 
 The rest is CC BY 4.0: Hannousse & Yahiouche, [Web page phishing detection](https://data.mendeley.com/datasets/c2gw7fy2j4/3); Prasad & Chandra, [PhiUSIIL](https://archive.ics.uci.edu/dataset/967/phiusiil+phishing+url+dataset); Champa, Rabbi & Zibran, [Phishing Email Curated Datasets](https://zenodo.org/records/8339691). The datasets are not in this repository because they contain real people's emails and live phishing links.
+
+## License
+
+The code is under the [MIT License](LICENSE). The data keeps the terms of its sources, listed above.

@@ -7,6 +7,10 @@
 - .streamlit/config.toml — 5 MB upload limit, no usage statistics (Community Cloud turns them back on)
 - .vscode/settings.json — lets the editor find `scripts/`
 - requirements.txt — pinned Python packages (Python 3.12)
+- requirements-dev.txt — the same plus pytest
+- pytest.ini — test folder, and `src` and `scripts` on the import path
+- LICENSE — MIT
+- .github/workflows/ci.yml — runs the tests on Linux and Windows
 
 ## scripts/
 - scripts/collect_modern_urls.py — collects recent links from live feeds into `Data/Raw/modern/`, one CSV per source (`PLATFORMS`); run before `prepare_data.py`
@@ -27,6 +31,15 @@
 - src/train_email_features.py — trains and scores the email feature tree
 - src/explain_url.py — judges one link: the forest decides, the tree gives the reasons (`judge`, `explain`)
 - src/explain_email.py — explains one email with both email models (`explain_words`, `explain_features`)
+
+## tests/
+No dataset needed. Run with `python -m pytest`.
+- tests/conftest.py — loads the trained models once
+- tests/test_url_features.py, tests/test_email_features.py, tests/test_trusted_sites.py — features and trusted list
+- tests/test_detector.py — reading emails and combining the checks, with stand-in models (`FixedModel`)
+- tests/test_prepare_data.py — cleaning, splitting and tracking codes
+- tests/test_models.py — the published models match the current features
+- tests/test_app.py — Streamlit demo and command line
 
 ## models/
 - models/url_tree.joblib — trained URL tree (reasons)
