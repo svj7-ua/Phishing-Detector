@@ -25,7 +25,8 @@ MODELS = {
     "links": ("url_forest.joblib", "train_url_forest.py"),
 }
 TEXT_LEVEL = 0.5
-# Stricter than for a single link (0.45): an email can hold many links, and each one is a chance of a false alarm
+# Stricter than for a single link (0.36, chosen in training): an email can hold many links, and each one is a chance
+# of a false alarm
 LINK_LEVEL = 0.6
 MAX_TEXT, MAX_LINKS = 100_000, 50
 LINK_RE = re.compile(r"(?:https?://|www\.)[^\s<>\"')\]]+", re.I)

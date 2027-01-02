@@ -129,4 +129,7 @@ with email:
 with link:
     link_tab(saved_models, url_tree)
 st.divider()
-st.caption("A learning project trained on public data from before 2023. It makes mistakes, so do not rely on it for protection.")
+st.caption(
+    "A learning project trained on public data: emails from 2022 or earlier, and links up to December 2026. "
+    "It makes mistakes, so do not rely on it for protection."
+)
